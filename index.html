@@ -1,0 +1,77 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#123b32"><meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Dabbawala Survey">
+<link rel="manifest" href="manifest.webmanifest"><link rel="apple-touch-icon" href="icon-192.png">
+<title>Smart Dabbawala 2.0 – Survey</title>
+<style>
+:root{font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;color:#17231f;background:#f3f6f3}
+*{box-sizing:border-box}body{margin:0;padding:env(safe-area-inset-top) 0 env(safe-area-inset-bottom)}
+header{background:#123b32;color:white;padding:22px 18px 18px}h1{font-size:22px;margin:0 0 5px}header p{margin:0;color:#d4e6dc;font-size:13px}
+main{max-width:720px;margin:auto;padding:15px}.panel{background:white;border-radius:16px;padding:16px;margin:0 0 14px;box-shadow:0 2px 12px #14291d0c}
+h2{font-size:17px;margin:0 0 13px}.stats{display:flex;gap:10px}.stat{flex:1;background:#eaf2ed;padding:12px;border-radius:12px}.stat b{display:block;font-size:23px;color:#123b32}
+label{display:block;font-size:13px;font-weight:650;margin:12px 0 5px}input,select,textarea{width:100%;font:inherit;padding:12px;border:1px solid #d5ded8;border-radius:10px;background:white;font-size:16px}
+textarea{min-height:76px;resize:vertical}.btn{border:0;border-radius:11px;padding:12px 15px;background:#17634f;color:white;font-size:15px;font-weight:650;margin:7px 5px 0 0}.btn.secondary{background:#e8efeb;color:#183d32}.btn.danger{background:#a53535}.btn:disabled{opacity:.45}
+.actions{display:flex;flex-wrap:wrap;gap:4px}.muted{font-size:12px;color:#64736b;line-height:1.45}.item{border-top:1px solid #e8ede9;padding:12px 0}.item:first-child{border:0}.item strong{display:block}.tag{font-size:12px;color:#52645a}.hidden{display:none}
+</style></head>
+<body>
+<header><h1>Smart Dabbawala 2.0</h1><p>Vijayawada field research · Interview recorder</p></header>
+<main>
+<section class="panel"><div class="stats"><div class="stat"><b id="total">0</b><span class="muted">Interviews saved</span></div><div class="stat"><b id="recordings">0</b><span class="muted">Voice recordings</span></div></div></section>
+<form id="survey" class="panel">
+<h2>New interview</h2>
+<label for="person">Stakeholder type</label><select id="person" required>
+<option value="">Select stakeholder</option><option>PG student</option><option>College student</option><option>Faculty member</option><option>Office employee</option><option>Home cook</option><option>Tiffin centre</option><option>Delivery worker</option><option>College / hostel management</option><option>Parent / family</option><option>Other</option></select>
+<label for="area">Area in Vijayawada</label><input id="area" placeholder="e.g. Benz Circle">
+<label for="alias">Name or interview ID (optional)</label><input id="alias" placeholder="Use an ID if they prefer anonymity">
+<label for="problem">What lunch problem do they face?</label><textarea id="problem" placeholder="Write their actual answer"></textarea>
+<label for="solution">How do they currently arrange lunch?</label><textarea id="solution"></textarea>
+<label for="spend">Current lunch spending (₹ per day)</label><input id="spend" type="number" min="0" inputmode="numeric" placeholder="e.g. 80">
+<label for="price">Expected comfortable price per meal (₹)</label><input id="price" type="number" min="0" inputmode="numeric">
+<label for="concern">Main concern</label><select id="concern"><option value="">Choose</option><option>Price</option><option>Hygiene</option><option>Taste</option><option>Delivery time</option><option>Food quality</option><option>Reliability</option><option>Other</option></select>
+<label for="interest">Interest in a homemade lunch service</label><select id="interest"><option value="">Choose</option><option>Yes</option><option>Maybe</option><option>No</option></select>
+<label for="notes">Additional notes</label><textarea id="notes"></textarea>
+<div class="actions"><button class="btn" type="submit">Save interview</button><button class="btn secondary" type="reset">Clear form</button></div>
+<p class="muted">Saved on this iPhone in your browser. Export regularly so you have a backup.</p>
+</form>
+<section class="panel">
+<h2>Voice interview recording</h2>
+<p class="muted">Ask permission before recording. On iPhone, recording works after this app is opened from a secure HTTPS website in Safari.</p>
+<div class="actions"><button class="btn" id="record">Start recording</button><button class="btn secondary" id="stop" disabled>Stop</button></div>
+<audio id="player" controls class="hidden" style="width:100%;margin-top:12px"></audio><p id="recStatus" class="muted">No active recording.</p>
+</section>
+<section class="panel">
+<h2>Saved interviews</h2><input id="search" placeholder="Search by stakeholder, area or answer">
+<div class="actions"><button class="btn secondary" id="export">Export CSV</button><button class="btn secondary" id="backup">Backup data</button><label class="btn secondary" style="display:inline-block;margin:7px 0"><input id="restore" type="file" accept="application/json" hidden>Restore backup</label></div>
+<div id="list"></div>
+</section>
+</main>
+<script>
+const DB='sd20_iphone_survey_v1'; let entries=[];let mediaRecorder=null,chunks=[],currentBlob=null,stream=null;
+const $=id=>document.getElementById(id);
+function load(){try{entries=JSON.parse(localStorage.getItem(DB)||'[]')}catch{entries=[]}render()}
+function persist(){localStorage.setItem(DB,JSON.stringify(entries));render()}
+function render(){ $('total').textContent=entries.length;$('recordings').textContent=entries.filter(x=>x.audio).length;
+ const q=$('search').value.toLowerCase();$('list').innerHTML='';
+ entries.filter(x=>JSON.stringify([x.person,x.area,x.problem,x.solution,x.alias]).join(' ').toLowerCase().includes(q)).slice().reverse().forEach(x=>{
+ const d=document.createElement('div');d.className='item';const title=document.createElement('strong');title.textContent=x.person+' · '+(x.area||'Area not entered');
+ const meta=document.createElement('div');meta.className='tag';meta.textContent=new Date(x.date).toLocaleString()+' · '+(x.alias||'No name/ID');
+ const p=document.createElement('p');p.className='muted';p.textContent=x.problem||'No problem answer entered';
+ d.append(title,meta,p);if(x.audio){const a=document.createElement('audio');a.controls=true;a.src=x.audio;a.style.width='100%';d.append(a)}
+ const del=document.createElement('button');del.className='btn danger';del.textContent='Delete';del.onclick=()=>{if(confirm('Delete this interview from this iPhone?')){entries=entries.filter(y=>y.id!==x.id);persist()}};d.append(del);$('list').append(d);
+ })}
+$('survey').addEventListener('submit',e=>{e.preventDefault();const v=id=>$(id).value.trim();entries.push({id:crypto.randomUUID(),date:new Date().toISOString(),person:v('person'),area:v('area'),alias:v('alias'),problem:v('problem'),solution:v('solution'),spend:v('spend'),price:v('price'),concern:v('concern'),interest:v('interest'),notes:v('notes'),audio:currentBlob||null});currentBlob=null;$('player').classList.add('hidden');$('survey').reset();persist();alert('Interview saved on this iPhone.')});
+$('search').addEventListener('input',render);
+$('record').onclick=async()=>{try{if(!navigator.mediaDevices?.getUserMedia)throw Error('Microphone recording requires Safari on an HTTPS website.');stream=await navigator.mediaDevices.getUserMedia({audio:true});chunks=[];mediaRecorder=new MediaRecorder(stream);mediaRecorder.ondataavailable=e=>{if(e.data.size)chunks.push(e.data)};mediaRecorder.onstop=()=>{const blob=new Blob(chunks,{type:mediaRecorder.mimeType||'audio/mp4'});currentBlob=URL.createObjectURL(blob);$('player').src=currentBlob;$('player').classList.remove('hidden');$('recStatus').textContent='Recording ready. Save the interview form to attach it.';stream.getTracks().forEach(t=>t.stop())};mediaRecorder.start();$('record').disabled=true;$('stop').disabled=false;$('recStatus').textContent='Recording…'}catch(err){alert(err.message+' Check Safari microphone permission.')}};
+$('stop').onclick=()=>{if(mediaRecorder?.state==='recording'){mediaRecorder.stop();$('record').disabled=false;$('stop').disabled=true}};
+$('export').onclick=()=>{const cols=['date','person','area','alias','problem','solution','spend','price','concern','interest','notes'];const esc=v=>'"'+String(v??'').replaceAll('"','""')+'"';const csv=[cols.join(','),...entries.map(x=>cols.map(c=>esc(x[c])).join(','))].join('\n');download(new Blob(['\ufeff'+csv],{type:'text/csv;charset=utf-8'}),'dabbawala_interviews.csv')};
+$('backup').onclick=()=>download(new Blob([JSON.stringify(entries)],{type:'application/json'}),'dabbawala_backup.json');
+$('restore').onchange=async e=>{try{const a=JSON.parse(await e.target.files[0].text());if(!Array.isArray(a))throw Error();entries=[...entries,...a];persist();alert('Backup restored.')}catch{alert('Could not read that backup file.')}};
+function download(blob,name){const u=URL.createObjectURL(blob),a=document.createElement('a');a.href=u;a.download=name;a.click();setTimeout(()=>URL.revokeObjectURL(u),1500)}
+load();
+</script>
+<script>if('serviceWorker' in navigator){window.addEventListener('load',()=>navigator.serviceWorker.register('./sw.js'))}</script>
+</body></html>
